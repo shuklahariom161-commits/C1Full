@@ -1,0 +1,6 @@
+{
+  "name": "Campus One",
+  "description": "Exclusive college communication and social networking platform for MITS Gwalior.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

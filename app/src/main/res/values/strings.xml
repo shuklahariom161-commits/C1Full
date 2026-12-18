@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Campus One</string>
+    <string name="campus_subtitle">MITS Gwalior</string>
+    <string name="nav_chats">Chats</string>
+    <string name="nav_updates">Updates</string>
+    <string name="nav_communities">Communities</string>
+    <string name="nav_notifications">Notifications</string>
+    <string name="nav_you">You</string>
+    <string name="auth_welcome_title">Campus One</string>
+    <string name="auth_welcome_subtitle">Madhav Institute of Technology &amp; Science, Gwalior</string>
+    <string name="auth_email_hint">College Email (@mitsgwl.ac.in / @mitsgwalior.in)</string>
+    <string name="cd_campus_hero">MITS Gwalior Campus Courtyard</string>
+    <string name="cd_community_banner">Campus Innovation &amp; Collaboration Hub</string>
+    <string name="cd_app_logo">Campus One Emblem</string>
+</resources>

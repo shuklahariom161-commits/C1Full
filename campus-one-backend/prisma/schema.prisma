@@ -1,0 +1,360 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  STUDENT
+  FACULTY
+  ALUMNI
+  ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  PENDING
+  SUSPENDED
+}
+
+enum ChatType {
+  ONE_TO_ONE
+  GROUP
+  COMMUNITY
+}
+
+enum MessageStatus {
+  SENDING
+  SENT
+  DELIVERED
+  READ
+}
+
+enum MediaType {
+  IMAGE
+  PDF
+  VIDEO
+  AUDIO
+  DOCUMENT
+  VOICE_NOTE
+}
+
+enum UpdateVisibility {
+  PERSONAL
+  BRANCH
+  FACULTY
+  CENTRAL
+}
+
+enum UpdateCategory {
+  ALL
+  BRANCH
+  FACULTY
+  CENTRAL
+}
+
+enum CommunityVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum CommunityMemberStatus {
+  JOINED
+  PENDING
+}
+
+enum NotificationType {
+  SYSTEM_ANNOUNCEMENT
+  GROUP_INVITATION
+  COLLEGE_ALERT
+  DIRECT_MESSAGE
+  MENTION
+}
+
+enum NotificationCategory {
+  ALL
+  UNREAD
+  ALERTS
+  INVITES
+  SYSTEM
+}
+
+enum NotificationPriority {
+  NORMAL
+  HIGH
+  CRITICAL
+}
+
+model User {
+  id                   String        @id @default(uuid()) @db.Uuid
+  cognitoSub           String        @unique @map("cognito_sub")
+  email                String        @unique
+  fullName             String?       @map("full_name")
+  role                 UserRole
+  branch               String?
+  academicLabel        String?       @map("academic_label")
+  batch                String?
+  semester             String?
+  enrollmentNo         String?       @unique @map("enrollment_no")
+  avatarUrl            String?       @map("avatar_url")
+  bio                  String?
+  designation          String?
+  officeHours          String?       @map("office_hours")
+  graduationYear       String?       @map("graduation_year")
+  currentCompanyRole   String?       @map("current_company_role")
+  isOpenToMentorship   Boolean       @default(false) @map("is_open_to_mentorship")
+  isVerified           Boolean       @default(true) @map("is_verified")
+  accountStatus        AccountStatus @default(ACTIVE) @map("account_status")
+  profileCompleted     Boolean       @default(false) @map("profile_completed")
+  isOnline             Boolean       @default(false) @map("is_online")
+  lastSeen             DateTime?     @map("last_seen")
+  createdAt            DateTime      @default(now()) @map("created_at")
+  updatedAt            DateTime      @updatedAt @map("updated_at")
+
+  createdChats         Chat[]            @relation("ChatCreator")
+  chatMemberships      ChatMember[]
+  sentMessages         Message[]         @relation("MessageSender")
+  messageReads         MessageRead[]
+  updates              CampusUpdate[]
+  notifications        Notification[]
+  ledCommunities       Community[]       @relation("CommunityLead")
+  communityMemberships CommunityMember[]
+  presence             UserPresence?
+  adminAuditLogs       AdminAuditLog[]
+
+  @@index([role])
+  @@index([branch])
+  @@index([isOnline])
+  @@index([accountStatus])
+  @@map("users")
+}
+
+model TrustedRoleRecord {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  assignedRole UserRole @map("assigned_role")
+  department   String?
+  notes        String?
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@index([assignedRole, isActive])
+  @@map("trusted_role_records")
+}
+
+model AdminAllowlist {
+  id            String   @id @default(uuid()) @db.Uuid
+  email         String   @unique
+  notes         String?
+  addedByUserId String?  @map("added_by_user_id") @db.Uuid
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@index([isActive])
+  @@map("admin_allowlist")
+}
+
+model AdminAuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  actorUserId String   @map("actor_user_id") @db.Uuid
+  action      String
+  targetType  String   @map("target_type")
+  targetId    String?  @map("target_id")
+  metadata    Json?
+  ipAddress   String?  @map("ip_address")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  actor       User     @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([actorUserId, createdAt])
+  @@index([action, createdAt])
+  @@map("admin_audit_logs")
+}
+
+model UserPresence {
+  userId            String   @id @map("user_id") @db.Uuid
+  isOnline          Boolean  @default(false) @map("is_online")
+  lastSeen          DateTime @default(now()) @map("last_seen")
+  activeSocketCount Int      @default(0) @map("active_socket_count")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([isOnline])
+  @@map("user_presence")
+}
+
+model Chat {
+  id            String    @id @default(uuid()) @db.Uuid
+  chatType      ChatType  @map("chat_type")
+  name          String?
+  description   String?
+  department    String?
+  createdBy     String    @map("created_by") @db.Uuid
+  lastMessageAt DateTime? @map("last_message_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  creator       User         @relation("ChatCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  members       ChatMember[]
+  messages      Message[]
+
+  @@index([chatType])
+  @@index([createdBy])
+  @@index([lastMessageAt])
+  @@map("chats")
+}
+
+model ChatMember {
+  id                String   @id @default(uuid()) @db.Uuid
+  chatId            String   @map("chat_id") @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  joinedAt          DateTime @default(now()) @map("joined_at")
+  isAdmin           Boolean  @default(false) @map("is_admin")
+  isPinned          Boolean  @default(false) @map("is_pinned")
+  isArchived        Boolean  @default(false) @map("is_archived")
+  isMuted           Boolean  @default(false) @map("is_muted")
+  lastReadMessageId String?  @map("last_read_message_id") @db.Uuid
+
+  chat              Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lastReadMessage   Message? @relation("MemberLastReadMessage", fields: [lastReadMessageId], references: [id], onDelete: SetNull)
+
+  @@unique([chatId, userId])
+  @@index([userId, isArchived, isPinned])
+  @@index([chatId])
+  @@map("chat_members")
+}
+
+model Message {
+  id               String        @id @default(uuid()) @db.Uuid
+  chatId           String        @map("chat_id") @db.Uuid
+  senderId         String        @map("sender_id") @db.Uuid
+  content          String?
+  mediaUrl         String?       @map("media_url")
+  s3AttachmentKey  String?       @map("s3_attachment_key")
+  attachmentLabel  String?       @map("attachment_label")
+  mediaType        MediaType?    @map("media_type")
+  voiceDurationSec Int?          @map("voice_duration_sec")
+  clientMessageId  String?       @map("client_message_id")
+  status           MessageStatus @default(SENT)
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  chat             Chat          @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  sender           User          @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  readByMembers    ChatMember[]  @relation("MemberLastReadMessage")
+  reads            MessageRead[]
+
+  @@unique([chatId, senderId, clientMessageId])
+  @@index([chatId, createdAt])
+  @@index([senderId])
+  @@map("messages")
+}
+
+model MessageRead {
+  id        String   @id @default(uuid()) @db.Uuid
+  messageId String   @map("message_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  readAt    DateTime @default(now()) @map("read_at")
+
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([userId, readAt])
+  @@map("message_reads")
+}
+
+model CampusUpdate {
+  id                String           @id @default(uuid()) @db.Uuid
+  userId            String           @map("user_id") @db.Uuid
+  title             String           @default("")
+  content           String
+  authorName        String           @default("MITS Campus") @map("author_name")
+  authorRole        UserRole         @default(FACULTY) @map("author_role")
+  departmentOrScope String           @default("MITS Gwalior") @map("department_or_scope")
+  category          UpdateCategory   @default(CENTRAL)
+  mediaUrl          String?          @map("media_url")
+  mediaType         MediaType?       @map("media_type")
+  attachmentTitle   String?          @map("attachment_title")
+  visibility        UpdateVisibility
+  isOfficial        Boolean          @default(false) @map("is_official")
+  ackCount          Int              @default(0) @map("ack_count")
+  expiresAt         DateTime?        @map("expires_at")
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
+
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([visibility, createdAt])
+  @@index([category, createdAt])
+  @@index([isOfficial, createdAt])
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("updates")
+}
+
+model Community {
+  id          String              @id @default(uuid()) @db.Uuid
+  name        String              @unique
+  description String
+  categoryTag String              @map("category_tag")
+  department  String?
+  batch       String?
+  visibility  CommunityVisibility @default(PUBLIC)
+  leadUserId  String              @map("lead_user_id") @db.Uuid
+  leadName    String              @map("lead_name")
+  unreadPosts Int                 @default(0) @map("unread_posts")
+  createdAt   DateTime            @default(now()) @map("created_at")
+  updatedAt   DateTime            @updatedAt @map("updated_at")
+
+  lead        User                @relation("CommunityLead", fields: [leadUserId], references: [id], onDelete: Restrict)
+  members     CommunityMember[]
+
+  @@index([categoryTag])
+  @@index([visibility])
+  @@map("communities")
+}
+
+model CommunityMember {
+  id          String                @id @default(uuid()) @db.Uuid
+  communityId String                @map("community_id") @db.Uuid
+  userId      String                @map("user_id") @db.Uuid
+  status      CommunityMemberStatus @default(JOINED)
+  canManage   Boolean               @default(false) @map("can_manage")
+  joinedAt    DateTime              @default(now()) @map("joined_at")
+
+  community   Community             @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  user        User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([communityId, userId])
+  @@index([userId, status])
+  @@index([communityId, status])
+  @@map("community_members")
+}
+
+model Notification {
+  id                String               @id @default(uuid()) @db.Uuid
+  userId            String               @map("user_id") @db.Uuid
+  title             String
+  body              String
+  notificationType  NotificationType     @map("notification_type")
+  category          NotificationCategory @default(SYSTEM)
+  priority          NotificationPriority @default(NORMAL)
+  referenceId       String?              @map("reference_id")
+  actionCommunityId String?              @map("action_community_id") @db.Uuid
+  isRead            Boolean              @default(false) @map("is_read")
+  createdAt         DateTime             @default(now()) @map("created_at")
+
+  user              User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@index([userId, category, createdAt])
+  @@map("notifications")
+}
